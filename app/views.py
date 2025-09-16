@@ -3,10 +3,12 @@ from django.shortcuts import render, redirect
 from django.utils import timezone
 import cv2, json, numpy as np
 from ultralytics import YOLO
-from .models import DetectionResult
+from .models import DetectionResult, FAQ, UserFeedback, ContactMessage
 from django.contrib import messages
 from .models import Registration
 import re
+from django.contrib.auth import logout as auth_logout
+from django.shortcuts import redirect
 
 # Paths
 VIDEO_PATH = "parking1.mp4"
@@ -161,3 +163,53 @@ def latest_counts(request):
         })
     else:
         return JsonResponse({"occupied": 0, "available": 0, "timestamp": ""})
+
+
+
+
+# If your contact page is rendering from template:
+def contact_view(request):
+    if request.method == 'POST':
+        name = request.POST.get('name')
+        email = request.POST.get('email')
+        message = request.POST.get('message')
+
+        ContactMessage.objects.create(
+            name=name,
+            email=email,
+            message=message
+        )
+        # redirect to thank you page or same page with success message
+        return render(request, 'contact.html', {'success': True})
+
+    return render(request, 'contact.html')
+
+
+def about(request):
+    return render(request, 'about.html')
+
+def faq(request):
+    faqs = FAQ.objects.all()  # All FAQ entries
+    return render(request, 'faq.html', {'faqs': faqs})
+
+def history(request):
+    results = DetectionResult.objects.order_by('-timestamp')[:100]
+    return render(request, 'history.html', {'results': results})
+
+def feedback(request):
+    if request.method == 'POST':
+        name = request.POST.get('name')
+        email = request.POST.get('email')
+        message = request.POST.get('message')
+        UserFeedback.objects.create(name=name, email=email, message=message)
+        messages.success(request, 'Thank you for your feedback!')
+        return redirect('feedback') 
+
+    feedbacks = UserFeedback.objects.all()[:10]  
+    return render(request, 'userfeedback.html', {'feedbacks': feedbacks})
+
+
+def logout_view(request):
+    """Logs out the user and redirects to login."""
+    auth_logout(request)  # use the imported alias
+    return redirect('login')  # or wherever you want
